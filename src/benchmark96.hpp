@@ -38,28 +38,22 @@ inline void tagMatch(std::string& tags,bool down,Samples const& raw,Samples cons
     const bool paired=commands.size()==oldCommands+1 && commands.back()==raw.back();
     tags.push_back(paired?(down?'D':'U'):'?');
 }
-// Windows vKey is layout-independent for the supported physical OEM keys.
+// A source labels a confirmed jump only. Keep mouse and fallback key IDs distinct.
 inline int benchmarkKey(std::uint64_t native,int logical){
-    int code=native && native<=255 ? int(native) : logical;
-    switch(code){
-        case 0x11b: return 38;
-        case 0x11e: return 39;
-        case 32: case 38: case 39: case 87: case 110:
-        case 190: case 191: case 192: return code;
-        default: return 0;
-    }
+    if(native && native<=255)return int(native);
+    if(logical==0x11b)return 38;
+    if(logical==0x11e)return 39;
+    return logical>0 && logical<=65535 ? logical : 0;
 }
 struct BenchmarkInput {
     int key=0;
     unsigned ignored=0, initialRaw=0, initialCallback=0, mixed=0;
     bool started=false;
     bool capture(int source,bool down) {
-        // Space used to retry after an arrow/OEM run is not a jump sample.
-        // If it does trigger a jump the unmatched callback still invalidates the run.
-        if(!source || (source==32 && key && key!=32)){++ignored;return false;}
+        if(!source){++ignored;return false;}
         if(!key && !down){++initialRaw;return false;}
         if(!key)key=source;
-        if(source!=key){++mixed;return false;}
+        if(source!=key)++mixed; // Keep events, exclude mixed runs from single-key comparisons.
         started=true;
         return true;
     }

@@ -637,7 +637,11 @@ static void observeQueue(PlayLayer* layer,double now) {
         double stamp = input.m_timestamp;
         if (!scan.accept(stamp,input.m_isPush,session.lastCommand)) continue;
         if (wayago::cbt::detail::Runtime::get().isActive()) session.probe.latch(stamp, input.m_isPush);
-        auto delivered=session.relay.confirm(stamp, input.m_isPush, now);
+        // Only GD's resolved P1 jump can promote a raw edge to a timing sample.
+        int source=0;
+        auto delivered=session.relay.confirm(stamp, input.m_isPush, now, &source);
+        if(session.measuring && delivered>0 && session.bench.capture(source,input.m_isPush))
+            session.rawLatency.capture(static_cast<std::int64_t>(stamp*1e9),input.m_isPush);
         session.commandLatency.capture(static_cast<std::int64_t>(stamp * 1e9), input.m_isPush,
             static_cast<std::int64_t>(now*1e9),static_cast<std::int64_t>(delivered*1e9));
 
@@ -825,9 +829,8 @@ $on_mod(Loaded) {
             session.rawInputPhase.observe(timestampNs);
             if (data.action != KeyboardInputData::Action::Repeat) {
                 bool down = data.action == KeyboardInputData::Action::Press;
-                session.relay.capture(data.timestamp, geode::utils::getInputTimestamp(), down, relayGate.draining, uie::earlyDispatch);
-                int key=uie::benchmarkKey(data.native.code,int(data.key));
-                if(!session.measuring || session.bench.capture(key,down)) session.rawLatency.capture(timestampNs, down);
+                session.relay.capture(data.timestamp, geode::utils::getInputTimestamp(), down, relayGate.draining, uie::earlyDispatch, uie::benchmarkKey(data.native.code,int(data.key)));
+                if(!session.measuring) session.rawLatency.capture(timestampNs, down);
             }
         }
         return false;
@@ -837,8 +840,8 @@ $on_mod(Loaded) {
             auto timestampNs = static_cast<std::int64_t>(data.timestamp * 1'000'000'000.0);
             session.rawInputPhase.observe(timestampNs);
             bool down = data.action == MouseInputData::Action::Press;
-            session.relay.capture(data.timestamp, geode::utils::getInputTimestamp(), down, relayGate.draining, uie::earlyDispatch);
-            if(!session.measuring || session.bench.capture(data.button==MouseInputData::Button::Left ? -1 : 0,down))
+            session.relay.capture(data.timestamp, geode::utils::getInputTimestamp(), down, relayGate.draining, uie::earlyDispatch, -1-int(data.button));
+            if(!session.measuring)
                 session.rawLatency.capture(timestampNs, down);
         }
         return false;
@@ -852,7 +855,7 @@ $on_mod(Loaded) {
         wayago::cbt::detail::refreshCurrentLayer();
     });
 
-    log::info("Subtick Input Engine 1.0.0 loaded; timestamp scheduler is available");
+    log::info("Subtick Input Engine 1.0.1 loaded; timestamp scheduler is available");
 }
 
 $on_game(ModsLoaded) {

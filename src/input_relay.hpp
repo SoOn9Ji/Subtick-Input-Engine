@@ -72,7 +72,7 @@ struct StepProbe {
     }
 };
 struct InputRelay {
-    struct Edge { double stamp, delivered; bool down, extra, early; };
+    struct Edge { double stamp, delivered; bool down, extra, early; int source=0; };
     std::uint64_t earlyPolls=0, earlyConfirmed=0;
     double regularPoll=0, earlyStart=0, leadUs=0, earlyCostUs=0;
     std::uint64_t pumps = 0, earlyEdges = 0;
@@ -142,7 +142,7 @@ struct InputRelay {
         dispatchUs.clear(); toFrameUs.clear();
         dispatchUs.reserve(16384); toFrameUs.reserve(16384);
     }
-    void capture(double stamp, double delivered, bool down, bool extra = false, bool early=false) {
+    void capture(double stamp, double delivered, bool down, bool extra = false, bool early=false, int source=0) {
         if (!(stamp > 0 && delivered >= stamp && std::isfinite(delivered))) return;
         if (count == capacity) {
             ++dropped;
@@ -151,7 +151,7 @@ struct InputRelay {
         }
         uniqueTail=!count || stamp>highStamp;
         if(uniqueTail) highStamp=stamp;
-        slots[(head + count++) % capacity] = {stamp, delivered, down, extra, early};
+        slots[(head + count++) % capacity] = {stamp, delivered, down, extra, early, source};
     }
     void trackExtra(Edge const& e,double frame){
         bool confirmed=e.early && earlyStart>0 && e.delivered>=earlyStart && regularPoll>=e.delivered && regularPoll<=frame;
@@ -164,10 +164,12 @@ struct InputRelay {
         if (pendingCount < capacity) pending[pendingCount++] = {e.stamp, e.down, frameId,false,false,confirmed};
         else ++traceOverflow;
     }
-    double confirm(double stamp, bool down, double frame) {
+    double confirm(double stamp, bool down, double frame, int* source=nullptr) {
+        if(source)*source=0;
         if(count==1){
             auto const& e=slots[head];
             if(e.stamp==stamp && e.down==down && frame>=e.delivered){
+                if(source)*source=e.source;
                 if(e.extra) trackExtra(e,frame);
                 if(dispatchUs.size()<16384){
                     dispatchUs.push_back((e.delivered-e.stamp)*1e6);
@@ -187,6 +189,7 @@ struct InputRelay {
         for (std::size_t i = first; i < count; ++i) {
             auto& e = slots[(head + i) % capacity];
             if (e.stamp != stamp || e.down != down || !(frame >= e.delivered)) continue;
+            if(source)*source=e.source;
             if(e.extra) trackExtra(e,frame);
             if (dispatchUs.size() < 16384) {
                 dispatchUs.push_back((e.delivered - stamp) * 1e6);
