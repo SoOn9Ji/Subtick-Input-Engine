@@ -14,10 +14,13 @@ function csv(line){
 function cohort(r){
  const id=r.profile;
  if(!Object.hasOwn(sources,id)||r.practice!=='0'||r.comparison!=='0')return;
- const modern=['0.96.1','0.96.2','0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0'].includes(r.uie_version);
+ const modern=['0.96.1','0.96.2','0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0','1.0.1'].includes(r.uie_version);
  const local=modern && r.level_id==='0' && /^[1-9]\d*-\d+$/.test(r.local_key);
  if(!local && !(+r.level_id>0))return;
- if(modern && (!['-1','32','38','39','87','110','190','191','192'].includes(r.bench_key)||r.mixed_keys!=='0'))return;
+ if(r.uie_version==='1.0.1'){
+    const k=Number(r.bench_key);
+    if(!Number.isInteger(k)||!k||k< -5||k>65535||r.mixed_keys!=='0')return;
+ }else if(modern && (!['-1','32','38','39','87','110','190','191','192'].includes(r.bench_key)||r.mixed_keys!=='0'))return;
  const cbf=id==='CBF96',uie=id==='UIE96';
  if(r.benchmark_config!==(cbf?'cbf-1.5.2':'ok'))return;
  if(r.scheduler_active!==String(+uie)||r.scheduler_conflict!==String(+cbf)||
@@ -53,13 +56,13 @@ function observe(s,r,trace){
  const misses=Number(r.raw_unmatched)+Number(r.callback_unmatched);
  s.miss+=misses;
  const cmd=r.command_samples_us?.split('|')||[];
- const tagged=['0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0'].includes(r.uie_version),tags=r.paired_edges||'';
+ const tagged=['0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0','1.0.1'].includes(r.uie_version),tags=r.paired_edges||'';
  const intact=values.length>0&&values.length===+r.raw_latency_n&&values.every(x=>Number.isFinite(x)&&x>=0)
    &&r.raw_samples_us.split('|').every(x=>x.trim().length);
  const validTags=tagged&&intact&&tags.length===values.length&&/^[DU?]+$/.test(tags);
  const suspect=tagged&&(!validTags||tags.includes('?')||/DD|UU/.test(tags));
  if(suspect)s.tagFailures++;
- const mismatch=['0.96.2','0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0'].includes(r.uie_version) && (r.command_misses!=='0'||r.command_overflow!=='0'||
+ const mismatch=['0.96.2','0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0','1.0.1'].includes(r.uie_version) && (r.command_misses!=='0'||r.command_overflow!=='0'||
    +r.command_n!==values.length||cmd.length!==values.length||
    cmd.some((x,i)=>!x||!Number.isFinite(+x)||Math.abs(+x-values[i])>0.001));
  if(mismatch)s.queueMismatch++;
@@ -94,8 +97,8 @@ function observe(s,r,trace){
  for(let i=Number(r.trace_begin);i<+r.trace_end;i++){
   const f=trace[i].split(',');
   if(f[2]==='ship')s.shipRows=(s.shipRows||0)+1;
-  if(['0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0'].includes(r.uie_version) && f[33]===sources[r.profile])after(s,f,prev);
-  if(['0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0'].includes(r.uie_version)){
+  if(['0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0','1.0.1'].includes(r.uie_version) && f[33]===sources[r.profile])after(s,f,prev);
+  if(['0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0','1.0.1'].includes(r.uie_version)){
    const last=prev;prev=f;
    if(!last||last[0]!==f[0]||+last[1]+1!==+f[1]||last[2]!==f[2]||
       !/^\d+$/.test(f[39])||f[39]!==last[39]){
@@ -137,7 +140,7 @@ function compare(root){
   let cached='',trace;
   for(const line of lines){
    const fields=csv(line),r=Object.fromEntries(h.map((k,i)=>[k,fields[i]]));
-   if(!['0.96.0','0.96.1','0.96.2','0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0'].includes(r.uie_version)||fields.length!==h.length)continue;
+   if(!['0.96.0','0.96.1','0.96.2','0.96.3','0.96.4','0.97.0','0.97.1','0.98.0','0.99.0','0.99.1','1.0.0','1.0.1'].includes(r.uie_version)||fields.length!==h.length)continue;
    const key=cohort(r);
    if(!key){rejected++;continue}
    if(!groups.has(key))groups.set(key,Object.fromEntries(Object.keys(sources).map(k=>[k,sample()])));

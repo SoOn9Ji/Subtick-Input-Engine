@@ -124,3 +124,10 @@ for(const fps of [60,120,240,480,720,960]){
  assert.ok(cohort(r));const s=sample();observe(s,r);assert.deepEqual(s.press,[300,200]);
 }
 console.log('0.99.0 recording settings and all FPS OK');
+
+for(let k=-5;k<=255;k++){
+ const row={...keyboard971,uie_version:'1.0.1',bench_key:String(k)};
+ assert.equal(Boolean(cohort(row)),k!==0);
+ assert.ok(!cohort({...row,mixed_keys:'1'}));
+}
+console.log('1.0.1 confirmed jump sources OK');
