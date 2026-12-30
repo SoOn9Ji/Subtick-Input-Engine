@@ -5,7 +5,7 @@
   },
   "id": "soon.subtick-input-engine",
   "name": "Subtick Input Engine",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "developer": "SoOn...",
   "description": "Precise timing for taps, holds and releases between physics steps. One input profile for 60 to 960 FPS.",
   "resources": {
