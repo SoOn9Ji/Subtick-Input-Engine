@@ -1,0 +1,31 @@
+{
+  "geode": "6.1.0",
+  "gd": {
+    "win": "2.2091"
+  },
+  "id": "soon.subtick-input-engine",
+  "name": "Subtick Input Engine",
+  "version": "1.0.0",
+  "developer": "SoOn...",
+  "description": "Precise timing for taps, holds and releases between physics steps. One input profile for 60 to 960 FPS.",
+  "resources": {
+    "files": [
+      "THIRD_PARTY_NOTICES.md",
+      "src/subtick/LICENSE"
+    ]
+  },
+  "settings": {
+    "enabled": {
+      "type": "bool",
+      "name": "Enable SIE",
+      "description": "Use timestamped input. Disable other input mods first.",
+      "default": true
+    },
+    "record-session": {
+      "type": "bool",
+      "name": "Record diagnostics",
+      "description": "Save input timing and flight CSVs locally. Set before entering a level. Leave off for normal play.",
+      "default": false
+    }
+  }
+}
